@@ -1,26 +1,27 @@
 #!/usr/bin/env python
 
 """
-Fetch Lime partner GBFS for a city slug (default: grand_rapids), summarize each
-feed (counts / keys), and write a JSON report under tmp/.
+Fetch Veo GBFS for a share code (default: grr), summarize each feed
+(counts / keys), and write a JSON report under tmp/.
 
-Primary URL pattern (per MobilityData systems.csv):
-  https://data.lime.bike/api/partners/v2/gbfs/<slug>/gbfs.json
+URL pattern (per MobilityData systems.csv for other Veo markets):
+  https://cluster-prod.veoride.com/api/shares/name/<share>/gbfs
 
-The report shows which feeds are present and non-empty. Lime’s US partner GBFS
-often exposes only a single placeholder station, not per-corral parking; see
-grand_rapids_context in the report for local follow-ups.
+Grand Rapids' share code is not listed yet; `grr` is provisional and may 404.
+Override with env VEO_GBFS_SHARE or a CLI argument.
 
 Usage:
-  python scripts/summarize_lime_gbfs.py [slug]
+  python scripts/summarize_veo_gbfs.py [share]
 
 Example:
-  python scripts/summarize_lime_gbfs.py grand_rapids
+  python scripts/summarize_veo_gbfs.py cid
+  VEO_GBFS_SHARE=cbs python scripts/summarize_veo_gbfs.py
 """
 
 from __future__ import annotations
 
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -28,18 +29,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-GBFS_BASE = "https://data.lime.bike/api/partners/v2/gbfs"
+GBFS_HOST = "https://cluster-prod.veoride.com/api/shares/name"
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
+USER_AGENT = (
+    "multimodality-summarize-veo-gbfs/1.0 (+https://github.com/citizenlabs/multimodality)"
+)
 
-def report_path_for_slug(slug: str) -> Path:
-    return REPO_ROOT / "tmp" / f"lime_gbfs_{slug}_report.json"
-
-USER_AGENT = "multimodality-summarize-lime-gbfs/1.0 (+https://github.com/citizenlabs/multimodality)"
-
-# Pointers for Grand Rapids–specific parking / micromobility data outside GBFS.
 GR_CONTEXT = {
-    "lime_partner_gbfs_index": f"{GBFS_BASE}/grand_rapids/gbfs.json",
+    "veo_gbfs_pattern": f"{GBFS_HOST}/<share>/gbfs",
     "mobilitydata_catalog": (
         "https://raw.githubusercontent.com/MobilityData/gbfs/master/systems.csv"
     ),
@@ -52,11 +50,16 @@ GR_CONTEXT = {
     ),
     "grdata_arcgis_hub": "https://grdata-grandrapids.opendata.arcgis.com/",
     "notes": (
-        "City pages describe designated parking zones for the Lime program; "
-        "corral geometries may appear on GRData or only in operator/city "
-        "systems—search the hub for micromobility, scooter, or parking layers."
+        "Veo is Grand Rapids' exclusive shared micromobility provider (since 2026). "
+        "A public GBFS share for Grand Rapids was not listed in MobilityData "
+        "systems.csv as of late 2026; corral geometries may appear on GRData or "
+        "only in the Veo app / city MDS feeds."
     ),
 }
+
+
+def report_path_for_share(share: str) -> Path:
+    return REPO_ROOT / "tmp" / f"veo_gbfs_{share}_report.json"
 
 
 def http_get_json(url: str, timeout: int = 60) -> dict[str, Any]:
@@ -79,6 +82,10 @@ def summarize_feed_body(name: str, body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(data, dict):
         out["data_type"] = type(data).__name__
         return out
+
+    # Some feeds nest under a language key.
+    if "en" in data and isinstance(data["en"], dict) and "bikes" not in data:
+        data = data["en"]
 
     out["data_top_level_keys"] = sorted(data.keys())
 
@@ -105,8 +112,8 @@ def summarize_feed_body(name: str, body: dict[str, Any]) -> dict[str, Any]:
             out["stations_count"] = len(stations)
         return out
 
-    if name == "free_bike_status":
-        bikes = data.get("bikes")
+    if name in ("free_bike_status", "vehicle_status"):
+        bikes = data.get("bikes") or data.get("vehicles")
         if isinstance(bikes, list):
             out["bikes_count"] = len(bikes)
             types: dict[str, int] = {}
@@ -127,7 +134,6 @@ def summarize_feed_body(name: str, body: dict[str, Any]) -> dict[str, Any]:
                 out["sample_vehicle_type_keys"] = sorted(vtypes[0].keys())
         return out
 
-    # geofencing_zones or other feeds: shallow summary
     for key, label in (
         ("stations", "stations_count"),
         ("bikes", "bikes_count"),
@@ -158,15 +164,15 @@ def fetch_feed_summary(name: str, url: str) -> dict[str, Any]:
 
 
 def main() -> int:
-    slug = "grand_rapids"
+    share = os.environ.get("VEO_GBFS_SHARE", "grr").strip() or "grr"
     if len(sys.argv) == 2:
-        slug = sys.argv[1].strip().lower().replace("-", "_")
+        share = sys.argv[1].strip().lower()
     elif len(sys.argv) > 2:
-        print("Usage: summarize_lime_gbfs.py [slug]", file=sys.stderr)
+        print("Usage: summarize_veo_gbfs.py [share]", file=sys.stderr)
         return 1
 
-    index_url = f"{GBFS_BASE}/{slug}/gbfs.json"
-    print(f"Lime GBFS — {slug}")
+    index_url = f"{GBFS_HOST}/{share}/gbfs"
+    print(f"Veo GBFS — share={share}")
     print(f"Index: {index_url}")
     print()
 
@@ -187,9 +193,18 @@ def main() -> int:
                     feeds_meta.append(
                         {"name": str(f["name"]), "url": str(f["url"])}
                     )
+    if not feeds_meta and isinstance(data, dict):
+        raw_feeds = data.get("feeds") or []
+        for f in raw_feeds:
+            if isinstance(f, dict) and f.get("name") and f.get("url"):
+                feeds_meta.append({"name": str(f["name"]), "url": str(f["url"])})
+
     if not feeds_meta:
-        print("No feeds[] found under data.en.feeds; raw index keys:", file=sys.stderr)
-        print(list(data.keys()) if isinstance(data, dict) else type(data), file=sys.stderr)
+        print("No feeds[] found in GBFS index; raw data keys:", file=sys.stderr)
+        print(
+            list(data.keys()) if isinstance(data, dict) else type(data),
+            file=sys.stderr,
+        )
         return 1
 
     feed_rows: list[dict[str, Any]] = []
@@ -217,17 +232,17 @@ def main() -> int:
             print(f"  ERR {fm['name']}: {row.get('error', 'unknown')}")
 
     report: dict[str, Any] = {
-        "slug": slug,
+        "share": share,
         "gbfs_index_url": index_url,
         "fetched_at_utc": datetime.now(timezone.utc).isoformat(),
         "index_last_updated": index.get("last_updated"),
         "index_version": index.get("version"),
         "feeds": feed_rows,
     }
-    if slug == "grand_rapids":
+    if share in ("grr", "grp", "grand_rapids", "grandrapids"):
         report["grand_rapids_context"] = GR_CONTEXT
 
-    out_path = report_path_for_slug(slug)
+    out_path = report_path_for_share(share)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print()

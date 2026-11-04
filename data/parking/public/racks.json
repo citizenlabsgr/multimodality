@@ -179,18 +179,18 @@
     {
       "name": "Bike Rack",
       "location": {
-        "latitude": 42.956769,
-        "longitude": -85.673582
-      },
-      "availability": "Capacity: 12"
-    },
-    {
-      "name": "Bike Rack",
-      "location": {
         "latitude": 42.956846,
         "longitude": -85.662231
       },
       "availability": "Capacity: 30"
+    },
+    {
+      "name": "Bike Rack",
+      "location": {
+        "latitude": 42.956897,
+        "longitude": -85.673831
+      },
+      "availability": "Capacity: 4; Access: private"
     },
     {
       "name": "Bike Rack",

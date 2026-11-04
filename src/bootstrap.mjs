@@ -68,7 +68,7 @@ const MODE_DISPLAY_LABELS = {
   rideshare: "🚕 Uber/Lyft",
   transit: "🚌 The Rapid",
   shuttle: "🚐 DASH",
-  micromobility: "🛴 Lime",
+  micromobility: "🛴 Veo",
   bike: "🚲 Bike",
 };
 
@@ -81,7 +81,7 @@ const MODE_PAGE_DESCRIPTIONS = {
   transit:
     "The Rapid (bus) gets you to a stop near the destination; you walk the last part. On the visit page, links can open Google Maps to search for transit stops near the venue.",
   micromobility:
-    "Shared Lime scooters and bikes for short trips downtown. Unlock with the Lime app. The map shows Lime parking areas from our data—use them to end a ride legally near where you are going.",
+    "Shared Veo scooters and bikes for short trips downtown. Unlock with the Veo app. The map shows Veo parking areas from our data—use them to end a ride legally near where you are going.",
   shuttle:
     "The free DASH shuttle loops through downtown and connects many garages and streets to stops near venues. You usually walk from the nearest stop to the door.",
   bike: "You ride your own bicycle and park at a public rack. Pins are bike parking locations from OpenStreetMap near downtown Grand Rapids.",
@@ -1703,7 +1703,7 @@ function renderDataView() {
         ? datasetParam
         : "";
 
-    // Modes that have parking data: drive, micromobility (Lime), bike. When none selected, show all.
+    // Modes that have parking data: drive, micromobility (Veo), bike. When none selected, show all.
     const PARKING_DATA_MODES = ["drive", "micromobility", "bike"];
     const modesParam = params.modes ? String(params.modes).trim() : "";
     const selectedModes =

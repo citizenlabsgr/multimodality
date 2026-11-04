@@ -1,27 +1,34 @@
 #!/usr/bin/env python
 
 """
-Regenerate data/parking/private/micromobility.json from Lime partner GBFS (Grand Rapids).
+Regenerate data/parking/private/micromobility.json from Veo GBFS (Grand Rapids).
 
-Official designated parking zones are not published as points in Lime’s GBFS for
-this market (only a single placeholder station). We approximate high-traffic
-parking by clustering current scooter and e-bike positions from
-free_bike_status into a fixed lat/lon grid; centroids are *hints*, not legal
-corral boundaries—riders should follow the Lime app.
+Veo is Grand Rapids' sole shared micromobility operator (replaced Lime in 2026).
+Official designated parking zones are not published as points in Veo's public
+GBFS for most markets. When a free_bike_status feed is available, we approximate
+high-traffic parking by clustering current vehicle positions into a fixed
+lat/lon grid; centroids are *hints*, not legal corral boundaries—riders should
+follow the Veo app.
 
-Each successful fetch is stored under data/parking/.lime/ as w{weekday}_h{hour}.json
+As of late 2026, Veo has not published a Grand Rapids share on
+cluster-prod.veoride.com (other cities use …/shares/name/<code>/gbfs). Until
+that feed exists, this script writes an empty items list (plus optional seed
+anchors) and still succeeds so `make data` can run.
+
+Each successful fetch is stored under data/parking/.veo/ as w{weekday}_h{hour}.json
 (weekday Monday=0..Sunday=6, hour 00–23, America/Detroit). Re-running in the same
 bucket overwrites that file. micromobility.json is the merge of all bucket files:
 seed anchors plus union of clustered points deduped by the same grid. Clustered
 points and seeds are limited to within 1.75 mi of downtown Grand Rapids (same
 radius as bicycle rack data).
 
-Data: https://data.lime.bike/api/partners/v2/gbfs/grand_rapids/free_bike_status
-Terms: https://www.li.me/gbfs-terms
+Data (when published): https://cluster-prod.veoride.com/api/shares/name/<share>/gbfs
+Override share with env VEO_GBFS_SHARE (default: grr — provisional).
 
 Usage:
-  python scripts/fetch_lime_parking.py [grid_deg] [min_vehicles]
-  python scripts/fetch_lime_parking.py --merge-only [grid_deg]
+  python scripts/fetch_veo_parking.py [grid_deg] [min_vehicles]
+  python scripts/fetch_veo_parking.py --merge-only [grid_deg]
+  VEO_GBFS_SHARE=cid python scripts/fetch_veo_parking.py   # probe another market
 
 Defaults: grid_deg=0.003 (~330 m), min_vehicles=4
 """
@@ -30,6 +37,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import sys
 import urllib.error
@@ -39,16 +47,18 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+# Provisional until MobilityData / Veo lists a Grand Rapids share code.
+GBFS_SHARE = os.environ.get("VEO_GBFS_SHARE", "grr").strip() or "grr"
 GBFS_FREE_BIKE = (
-    "https://data.lime.bike/api/partners/v2/gbfs/grand_rapids/free_bike_status"
+    f"https://cluster-prod.veoride.com/api/shares/name/{GBFS_SHARE}/gbfs/free_bike_status"
 )
 REPO_ROOT = Path(__file__).resolve().parent.parent
 OUT_PATH = REPO_ROOT / "data/parking/private/micromobility.json"
-RUNS_DIR = REPO_ROOT / "data/parking/.lime"
+RUNS_DIR = REPO_ROOT / "data/parking/.veo"
 TZ = ZoneInfo("America/Detroit")
 BUCKET_FILE_RE = re.compile(r"^w([0-6])_h([01][0-9]|2[0-3])\.json$")
 
-USER_AGENT = "multimodality-fetch-lime-parking/1.0 (+https://github.com/citizenlabs/multimodality)"
+USER_AGENT = "multimodality-fetch-veo-parking/1.0 (+https://github.com/citizenlabs/multimodality)"
 
 # Hand-picked anchors (venue-adjacent zones, etc.) always included first.
 SEED_ITEMS: list[dict] = [
@@ -56,7 +66,7 @@ SEED_ITEMS: list[dict] = [
         "name": "Van Andel Arena zone",
         "location": {"latitude": 42.9608, "longitude": -85.67369},
         "availability": (
-            "End your ride in the designated zone in the Lime app to avoid fees"
+            "End your ride in the designated zone in the Veo app to avoid fees"
         ),
     },
 ]
@@ -105,6 +115,28 @@ def http_get_json(url: str) -> dict:
         return json.loads(resp.read().decode())
 
 
+def bikes_from_gbfs_body(body: dict) -> list[dict]:
+    data = body.get("data") or {}
+    if "en" in data and isinstance(data["en"], dict):
+        data = data["en"]
+    bikes = data.get("bikes") or data.get("vehicles") or []
+    return bikes if isinstance(bikes, list) else []
+
+
+def usable_bikes(bikes: list[dict]) -> list[dict]:
+    """Keep rentable free-floating vehicles with coordinates."""
+    out: list[dict] = []
+    for b in bikes:
+        if not isinstance(b, dict):
+            continue
+        if b.get("is_disabled"):
+            continue
+        if b.get("lat") is None or b.get("lon") is None:
+            continue
+        out.append(b)
+    return out
+
+
 def cluster_items(
     bikes: list[dict], grid_deg: float, min_vehicles: int
 ) -> list[dict]:
@@ -130,8 +162,8 @@ def cluster_items(
                     "longitude": round(avg_lon, 5),
                 },
                 "availability": (
-                    f"About {n} Lime vehicles nearby in public GBFS—common end-ride "
-                    "spots, not official zone polygons. Use the Lime app for "
+                    f"About {n} Veo vehicles nearby in public GBFS—common end-ride "
+                    "spots, not official zone polygons. Use the Veo app for "
                     "designated parking."
                 ),
             }
@@ -181,7 +213,7 @@ def bucket_path(now: datetime) -> Path:
     return RUNS_DIR / f"w{w}_h{h:02d}.json"
 
 
-def is_clustered_lime_item(item: dict) -> bool:
+def is_clustered_veo_item(item: dict) -> bool:
     return item.get("name") == CLUSTER_NAME and isinstance(
         item.get("location"), dict
     )
@@ -209,7 +241,7 @@ def merge_clustered_from_snapshots(grid_deg: float) -> list[dict]:
         except (json.JSONDecodeError, OSError):
             continue
         for item in doc.get("items") or []:
-            if not is_clustered_lime_item(item):
+            if not is_clustered_veo_item(item):
                 continue
             loc = item.get("location") or {}
             lat, lon = loc.get("latitude"), loc.get("longitude")
@@ -233,8 +265,8 @@ def merge_clustered_from_snapshots(grid_deg: float) -> list[dict]:
                     "longitude": round(avg_lon, 5),
                 },
                 "availability": (
-                    "Seen across multiple Lime GBFS samples at different times—"
-                    "approximate parking activity, not official zones. Use the Lime app."
+                    "Seen across multiple Veo GBFS samples at different times—"
+                    "approximate parking activity, not official zones. Use the Veo app."
                 ),
             }
         )
@@ -244,16 +276,16 @@ def merge_clustered_from_snapshots(grid_deg: float) -> list[dict]:
 def build_note(grid_deg: float, min_vehicles: int, n_buckets: int) -> str:
     runs_rel = RUNS_DIR.relative_to(REPO_ROOT)
     return (
-        "Generated by scripts/fetch_lime_parking.py from Lime partner "
-        "GBFS (free_bike_status, Grand Rapids). Points combine hand-picked zones "
+        "Generated by scripts/fetch_veo_parking.py from Veo "
+        f"GBFS (free_bike_status, share={GBFS_SHARE}). Points combine hand-picked zones "
         f"with grid-cluster centroids from snapshots in {runs_rel}/ "
         f"({n_buckets} weekday×hour buckets, America/Detroit)—useful as approximate "
         "parking activity, not as legal corral geometry. Designated zones appear "
-        "in the Lime app. "
+        "in the Veo app. "
         f"Locations within {MAX_MILES_FROM_CENTER:g} mi of downtown "
         f"({GR_CENTER_LAT:.5f}, {GR_CENTER_LON:.5f}), matching bicycle rack coverage. "
         f"Grid≈{grid_deg}°, min {min_vehicles} vehicles per cell per fetch. "
-        "https://www.li.me/gbfs-terms"
+        "https://www.veoride.com"
     )
 
 
@@ -274,6 +306,27 @@ def write_merged_output(grid_deg: float, min_vehicles: int) -> tuple[int, int, i
     return len(seeds), len(clustered), n_buckets
 
 
+def fetch_bikes_or_empty() -> tuple[list[dict], str | None]:
+    """
+    Return (bikes, warning). On missing/empty Grand Rapids feed, return [] with
+    a warning so make data still succeeds.
+    """
+    try:
+        body = http_get_json(GBFS_FREE_BIKE)
+    except urllib.error.HTTPError as e:
+        return [], f"Veo GBFS HTTP {e.code} for share={GBFS_SHARE!r} ({GBFS_FREE_BIKE})"
+    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as e:
+        return [], f"Veo GBFS request failed for share={GBFS_SHARE!r}: {e}"
+
+    bikes = usable_bikes(bikes_from_gbfs_body(body))
+    if not bikes:
+        return [], (
+            f"Veo GBFS share={GBFS_SHARE!r} returned 0 usable vehicles "
+            "(Grand Rapids feed may not be published yet)"
+        )
+    return bikes, None
+
+
 def main() -> int:
     grid_deg = 0.003
     min_vehicles = 4
@@ -288,7 +341,7 @@ def main() -> int:
         min_vehicles = int(args[1])
     if len(args) > 2:
         print(
-            "Usage: fetch_lime_parking.py [--merge-only] [grid_deg] [min_vehicles]",
+            "Usage: fetch_veo_parking.py [--merge-only] [grid_deg] [min_vehicles]",
             file=sys.stderr,
         )
         return 1
@@ -298,10 +351,11 @@ def main() -> int:
         if n_buckets == 0:
             print(
                 f"No bucket files in {RUNS_DIR.relative_to(REPO_ROOT)}; "
-                "nothing to merge.",
-                file=sys.stderr,
+                "wrote seeds-only / empty merge -> "
+                f"{OUT_PATH.relative_to(REPO_ROOT)} "
+                f"({n_seeds} seed + {n_clusters} clusters)"
             )
-            return 1
+            return 0
         print(
             f"Merged {n_buckets} bucket(s) -> {n_seeds + n_clusters} locations "
             f"({n_seeds} seed + {n_clusters} clusters) -> "
@@ -309,21 +363,15 @@ def main() -> int:
         )
         return 0
 
-    try:
-        body = http_get_json(GBFS_FREE_BIKE)
-    except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as e:
-        print(f"Lime GBFS request failed: {e}", file=sys.stderr)
-        return 1
+    bikes, warning = fetch_bikes_or_empty()
+    if warning:
+        print(warning, file=sys.stderr)
+        print(
+            "Continuing with empty cluster snapshot (Veo GR GBFS not ready).",
+            file=sys.stderr,
+        )
 
-    bikes = body.get("data", {}).get("bikes") or []
-    usable = [
-        b
-        for b in bikes
-        if isinstance(b, dict)
-        and b.get("vehicle_type") in ("scooter", "e-bike")
-        and not b.get("is_disabled")
-    ]
-    clustered = cluster_items(usable, grid_deg, min_vehicles)
+    clustered = cluster_items(bikes, grid_deg, min_vehicles)
     clustered = [c for c in clustered if item_within_gr_center(c)]
     seeds = seeds_in_gr_center()
     clustered = dedupe_against_seeds(clustered, seeds, min_sep_miles=0.04)
@@ -334,14 +382,14 @@ def main() -> int:
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
 
     note = (
-        "Generated by scripts/fetch_lime_parking.py from Lime partner "
-        "GBFS (free_bike_status, Grand Rapids). Points are grid-cluster centroids "
+        "Generated by scripts/fetch_veo_parking.py from Veo "
+        f"GBFS (free_bike_status, share={GBFS_SHARE}). Points are grid-cluster centroids "
         "of available scooters and e-bikes—useful as approximate parking activity, "
-        "not as legal corral geometry. Designated zones appear in the Lime app. "
+        "not as legal corral geometry. Designated zones appear in the Veo app. "
         f"Clustered points within {MAX_MILES_FROM_CENTER:g} mi of downtown "
         f"({GR_CENTER_LAT:.5f}, {GR_CENTER_LON:.5f}). "
         f"Grid≈{grid_deg}°, min {min_vehicles} vehicles per cell. "
-        "https://www.li.me/gbfs-terms"
+        "https://www.veoride.com"
     )
     snapshot = {
         "name": "Micromobility Lots",
@@ -353,6 +401,8 @@ def main() -> int:
             "bucket_weekday": now.weekday(),
             "bucket_hour": now.hour,
             "timezone": "America/Detroit",
+            "gbfs_share": GBFS_SHARE,
+            "usable_vehicles": len(bikes),
         },
     }
     bucket_file.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
@@ -360,7 +410,8 @@ def main() -> int:
     n_seeds, n_merged_clusters, n_buckets = write_merged_output(grid_deg, min_vehicles)
     print(
         f"Wrote bucket {bucket_file.relative_to(REPO_ROOT)} "
-        f"({len(items)} locations: {len(seeds)} seed + {len(clustered)} clusters)"
+        f"({len(items)} locations: {len(seeds)} seed + {len(clustered)} clusters; "
+        f"{len(bikes)} usable vehicles from share={GBFS_SHARE!r})"
     )
     print(
         f"Merged {n_buckets} bucket(s) -> {n_seeds + n_merged_clusters} locations "

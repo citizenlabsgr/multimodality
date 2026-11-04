@@ -25,11 +25,11 @@ export const PARKING_SPOT_STYLE_PRIVATE_LOT = {
 };
 
 /**
- * Lime primary brand green (#00DD00) per Lime brand guidelines; darker stroke for map contrast.
+ * Veo primary brand teal (#02B7A8); darker stroke for map contrast.
  */
-export const PARKING_SPOT_STYLE_MICROMOBILITY_LIME = {
-  color: "#00820e",
-  fillColor: "#00DD00",
+export const PARKING_SPOT_STYLE_MICROMOBILITY_VEO = {
+  color: "#017a71",
+  fillColor: "#02B7A8",
   fillOpacity: 0.82,
 };
 
@@ -40,7 +40,7 @@ export const PARKING_DATA_VIEW_STYLE_METERS = {
   fillOpacity: 0.8,
 };
 
-/** `#/data/parking` bike racks — pink (distinct from Lime green and drive blues/teals). */
+/** `#/data/parking` bike racks — pink (distinct from Veo teal and drive blues/teals). */
 export const PARKING_DATA_VIEW_STYLE_RACKS = {
   color: "#be185d",
   fillColor: "#f9a8d4",
@@ -92,7 +92,7 @@ export function circleStyleForParkingCategoryKey(key) {
 }
 
 export function styleForParkingDatasetKey(dataKey) {
-  if (dataKey === "micromobility") return PARKING_SPOT_STYLE_MICROMOBILITY_LIME;
+  if (dataKey === "micromobility") return PARKING_SPOT_STYLE_MICROMOBILITY_VEO;
   if (dataKey === "meters") return PARKING_DATA_VIEW_STYLE_METERS;
   if (dataKey === "racks") return PARKING_DATA_VIEW_STYLE_RACKS;
   const id = parkingMapCategoryIdFromDataKey(dataKey);

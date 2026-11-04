@@ -29,6 +29,22 @@
       "availability": "Operator: Diocese of Grand Rapids; Type: surface; Access: yes; Capacity: 80; Surface: asphalt; Operator type: religious; OSM way/260362476"
     },
     {
+      "name": "Founder's Brewing Company parking",
+      "location": {
+        "latitude": 42.95651,
+        "longitude": -85.675003
+      },
+      "availability": "Operator: Founder's Brewing Company; Type: surface; Access: yes; Fee: yes; Operator type: private; OSM way/1560653238"
+    },
+    {
+      "name": "Founder's Brewing Company parking",
+      "location": {
+        "latitude": 42.957409,
+        "longitude": -85.675092
+      },
+      "availability": "Operator: Founder's Brewing Company; Type: surface; Access: yes; Fee: yes; Operator type: private; OSM way/317021693"
+    },
+    {
       "name": "Fountain Street Church parking",
       "location": {
         "latitude": 42.965756,
@@ -582,14 +598,6 @@
         "longitude": -85.664905
       },
       "availability": "OSM way/260362475"
-    },
-    {
-      "name": "Unknown",
-      "location": {
-        "latitude": 42.957409,
-        "longitude": -85.675092
-      },
-      "availability": "OSM way/317021693"
     },
     {
       "name": "Unknown",
@@ -1850,6 +1858,30 @@
     {
       "name": "Unknown",
       "location": {
+        "latitude": 42.973021,
+        "longitude": -85.653894
+      },
+      "availability": "OSM way/1556932159"
+    },
+    {
+      "name": "Unknown",
+      "location": {
+        "latitude": 42.973135,
+        "longitude": -85.654073
+      },
+      "availability": "OSM way/1556932160"
+    },
+    {
+      "name": "Unknown",
+      "location": {
+        "latitude": 42.973152,
+        "longitude": -85.653418
+      },
+      "availability": "OSM way/1556932157"
+    },
+    {
+      "name": "Unknown",
+      "location": {
         "latitude": 42.973175,
         "longitude": -85.673022
       },
@@ -1866,6 +1898,22 @@
     {
       "name": "Unknown",
       "location": {
+        "latitude": 42.973263,
+        "longitude": -85.653707
+      },
+      "availability": "OSM way/1556932158"
+    },
+    {
+      "name": "Unknown",
+      "location": {
+        "latitude": 42.973311,
+        "longitude": -85.652989
+      },
+      "availability": "OSM way/1556932156"
+    },
+    {
+      "name": "Unknown",
+      "location": {
         "latitude": 42.974598,
         "longitude": -85.681597
       },
@@ -1878,6 +1926,22 @@
         "longitude": -85.664999
       },
       "availability": "OSM way/492434099"
+    },
+    {
+      "name": "Unknown",
+      "location": {
+        "latitude": 42.975266,
+        "longitude": -85.643408
+      },
+      "availability": "OSM way/1554250388"
+    },
+    {
+      "name": "Unknown",
+      "location": {
+        "latitude": 42.975279,
+        "longitude": -85.644368
+      },
+      "availability": "OSM way/1554250387"
     },
     {
       "name": "Unknown",
@@ -2034,10 +2098,26 @@
     {
       "name": "Unknown",
       "location": {
+        "latitude": 42.98168,
+        "longitude": -85.656821
+      },
+      "availability": "Type: surface; Access: customers; OSM way/1568863062"
+    },
+    {
+      "name": "Unknown",
+      "location": {
         "latitude": 42.981685,
         "longitude": -85.683424
       },
       "availability": "Type: surface; Access: customers; Fee: no; Surface: asphalt; OSM way/1285720327"
+    },
+    {
+      "name": "Unknown",
+      "location": {
+        "latitude": 42.981789,
+        "longitude": -85.656353
+      },
+      "availability": "Type: surface; Access: customers; OSM way/1568863063"
     },
     {
       "name": "Unknown",
