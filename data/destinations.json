@@ -78,10 +78,9 @@
     {
       "name": "Amway Stadium",
       "slug": "amway-stadium",
-      "hidden": true,
       "location": {
-        "latitude": 42.968266,
-        "longitude": -85.680687
+        "latitude": 42.96682,
+        "longitude": -85.67942
       }
     }
   ]

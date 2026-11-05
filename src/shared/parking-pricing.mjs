@@ -147,7 +147,7 @@ export function formatPricingTierForDisplay(key, value, pricing) {
 
   const p = pricing && typeof pricing === "object" ? pricing : {};
   if (key === "hourly") {
-    line += " per hour";
+    line += " hourly";
     const note = typeof p.rateNote === "string" ? p.rateNote.trim() : "";
     if (note) line += ` ${note}`;
   }
@@ -319,7 +319,7 @@ export function formatParkingPrice(pricing, categoryKey) {
   if (!pricing || typeof pricing !== "object") {
     return privateOsm ? PARKING_PRICE_NOT_LISTED_LABEL : "Free";
   }
-  for (const key of ["events", "daily", "evening", "rate", "hourly"]) {
+  for (const key of ["events", "evening", "daily", "rate", "hourly"]) {
     if (key === "hourly" && pricing.hourlyFreeWhen) {
       return formatPricingTierForDisplay(
         "hourlyFreeWhen",
@@ -357,7 +357,7 @@ function tierDisplayLine(pricing, key) {
 }
 
 /**
- * Parenthetical hourly rate for map cards, e.g. `($4.99 per hour)`.
+ * Parenthetical hourly rate for map cards, e.g. `($4.99 hourly)`.
  * @param {Record<string, unknown>} pricing
  * @returns {string}
  */
@@ -365,7 +365,7 @@ function formatHourlyParenthetical(pricing) {
   if (!pricing || !isPricingAmount(pricing.hourly)) return "";
   const nums = tierDollarAmounts(pricing.hourly);
   if (nums.length === 0) return "";
-  return `(${formatDollarAmount(Math.max(...nums))} per hour)`;
+  return `(${formatDollarAmount(Math.max(...nums))} hourly)`;
 }
 
 function primaryLineAlreadyIncludesHourlyRate(primaryText) {
@@ -412,6 +412,34 @@ function mapCostDisplayResult(text) {
   return { text, costHourlyHint: false };
 }
 
+/** Lowercase visit-card labels after the dollar amount (`$6 evening`). */
+const VISIT_CARD_TIER_LABELS = {
+  events: "events",
+  evening: "evening",
+  daily: "daily",
+  rate: "rate",
+};
+
+/**
+ * Append the pricing-tier name after a dollar line so the visit card shows which
+ * tier the **pay** slider is comparing (e.g. `$6 evening`, `$8–$9 events`).
+ * Skips Free / Not listed / lines that already include the label.
+ *
+ * @param {string} amountLine
+ * @param {keyof typeof VISIT_CARD_TIER_LABELS} tierKey
+ * @returns {string}
+ */
+function withVisitCardTierLabel(amountLine, tierKey) {
+  const line = typeof amountLine === "string" ? amountLine.trim() : "";
+  if (!line) return line;
+  const lower = line.toLowerCase();
+  if (lower === "free" || lower === "not listed" || line === "—") return line;
+  const label = VISIT_CARD_TIER_LABELS[tierKey];
+  if (!label) return line;
+  if (new RegExp(`\\b${label}\\b`, "i").test(line)) return line;
+  return `${line} ${label}`;
+}
+
 /**
  * @param {Record<string, unknown> | null | undefined} pricing
  * @param {string} categoryKey
@@ -433,7 +461,10 @@ export function getParkingMapCostDisplay(pricing, categoryKey) {
   const rateRaw = tierDisplayLine(pricing, "rate");
 
   if (eventsRaw) {
-    const line = parkingMapCostLineForTierText(eventsRaw) || eventsRaw;
+    const line = withVisitCardTierLabel(
+      parkingMapCostLineForTierText(eventsRaw) || eventsRaw,
+      "events",
+    );
     return mapCostDisplayResult(
       hrRaw
         ? combinePrimaryWithHourlyParenthetical(line, pricing, hrRaw)
@@ -441,28 +472,44 @@ export function getParkingMapCostDisplay(pricing, categoryKey) {
     );
   }
 
-  function primaryPlusHourly(primaryRaw) {
-    const line = parkingMapCostLineForTierText(primaryRaw) || primaryRaw;
+  /**
+   * @param {string} primaryRaw
+   * @param {keyof typeof VISIT_CARD_TIER_LABELS} tierKey
+   */
+  function primaryPlusHourly(primaryRaw, tierKey) {
+    const line = withVisitCardTierLabel(
+      parkingMapCostLineForTierText(primaryRaw) || primaryRaw,
+      tierKey,
+    );
     return mapCostDisplayResult(
       combinePrimaryWithHourlyParenthetical(line, pricing, hrRaw),
     );
   }
 
-  if (dailyRaw && hrRaw) return primaryPlusHourly(dailyRaw);
-  if (eveningRaw && hrRaw) return primaryPlusHourly(eveningRaw);
-  if (rateRaw && hrRaw) return primaryPlusHourly(rateRaw);
+  if (eveningRaw && hrRaw) return primaryPlusHourly(eveningRaw, "evening");
+  if (dailyRaw && hrRaw) return primaryPlusHourly(dailyRaw, "daily");
+  if (rateRaw && hrRaw) return primaryPlusHourly(rateRaw, "rate");
 
-  if (dailyRaw)
-    return mapCostDisplayResult(
-      parkingMapCostLineForTierText(dailyRaw) || dailyRaw,
-    );
   if (eveningRaw)
     return mapCostDisplayResult(
-      parkingMapCostLineForTierText(eveningRaw) || eveningRaw,
+      withVisitCardTierLabel(
+        parkingMapCostLineForTierText(eveningRaw) || eveningRaw,
+        "evening",
+      ),
+    );
+  if (dailyRaw)
+    return mapCostDisplayResult(
+      withVisitCardTierLabel(
+        parkingMapCostLineForTierText(dailyRaw) || dailyRaw,
+        "daily",
+      ),
     );
   if (rateRaw)
     return mapCostDisplayResult(
-      parkingMapCostLineForTierText(rateRaw) || rateRaw,
+      withVisitCardTierLabel(
+        parkingMapCostLineForTierText(rateRaw) || rateRaw,
+        "rate",
+      ),
     );
 
   if (hrRaw) {

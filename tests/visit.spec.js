@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { installConsoleErrorAssertions } from "./helpers/console-errors.js";
 import {
+  getParkingMapCostDisplay,
   parkingSpotEveningPriceCeilingOrAbsent,
   pickEveningTierForCap,
 } from "../src/shared/parking-pricing.mjs";
@@ -112,22 +113,22 @@ test.describe("Parking map (#/visit)", () => {
     ).toHaveCount(0);
     await expect(
       page.locator('#parkingDestinationSelect option[value="amway-stadium"]'),
-    ).toHaveCount(0);
+    ).toBeAttached();
 
     await page.locator("#parkingDestinationTrigger").click();
     await expect(page.locator("#parkingDestinationPanel")).toBeVisible();
     await expect(
       page.locator('#parkingDestinationPanel [data-dest-slug="the-big-room"]'),
     ).toHaveCount(0);
+    await expect(
+      page.locator('#parkingDestinationPanel [data-dest-slug="amway-stadium"]'),
+    ).toBeVisible();
     await expect(page.locator("#parkingDestMoreBtn")).toBeVisible();
 
     await page.locator("#parkingDestMoreBtn").click();
     await expect(page.locator("#parkingDestMoreBtn")).toHaveCount(0);
     await expect(
       page.locator('#parkingDestinationPanel [data-dest-slug="the-big-room"]'),
-    ).toBeVisible();
-    await expect(
-      page.locator('#parkingDestinationPanel [data-dest-slug="amway-stadium"]'),
     ).toBeVisible();
     // Hidden venues stay below the divider, after the public list.
     const orderOk = await page.evaluate(() => {
@@ -140,11 +141,14 @@ test.describe("Parking map (#/visit)", () => {
       const firstHidden = section.querySelector(
         '[data-dest-slug="the-big-room"]',
       );
+      const amway = panel.querySelector('[data-dest-slug="amway-stadium"]');
       return !!(
         firstPublic &&
         firstHidden &&
+        amway &&
         section.contains(firstHidden) &&
         !section.contains(firstPublic) &&
+        !section.contains(amway) &&
         firstPublic.compareDocumentPosition(section) &
           Node.DOCUMENT_POSITION_FOLLOWING
       );
@@ -152,9 +156,6 @@ test.describe("Parking map (#/visit)", () => {
     expect(orderOk).toBe(true);
     await expect(
       page.locator('#parkingDestinationSelect option[value="the-big-room"]'),
-    ).toBeAttached();
-    await expect(
-      page.locator('#parkingDestinationSelect option[value="amway-stadium"]'),
     ).toBeAttached();
 
     const hiddenFlagsOk = await page.evaluate(() => {
@@ -164,7 +165,7 @@ test.describe("Parking map (#/visit)", () => {
       const amway = window.appData?.destinations?.find(
         (x) => x.slug === "amway-stadium",
       );
-      return !!(big?.hidden === true && amway?.hidden === true);
+      return !!(big?.hidden === true && !amway?.hidden);
     });
     expect(hiddenFlagsOk).toBe(true);
 
@@ -180,14 +181,6 @@ test.describe("Parking map (#/visit)", () => {
     await waitForParkingData(page);
     await waitForParkingLeafletMap(page);
     await expect(page).toHaveURL(/#\/visit\/the-big-room\?walk=5/);
-
-    await page.goto("/#/amway-stadium");
-    await waitForParkingData(page);
-    await waitForParkingLeafletMap(page);
-    await expect(page).toHaveURL(/#\/visit\/amway-stadium$/);
-    await expect(page.locator("#parkingDestinationSelect")).toHaveValue(
-      "amway-stadium",
-    );
   });
 
   test("parking legend help opens modal stacked above the map", async ({
@@ -1637,6 +1630,25 @@ test.describe("Parking map (#/visit)", () => {
       expect(
         parkingSpotEveningPriceCeilingOrAbsent(cherryPricing, "public-garage"),
       ).toBe(15);
+    });
+
+    test("visit card prefers evening over daily when both are set (no events)", () => {
+      const ellisLike = { hourly: 4, evening: 6, daily: 12 };
+      expect(getParkingMapCostDisplay(ellisLike, "ellis-lot").text).toBe(
+        "$6 evening ($4 hourly)",
+      );
+      expect(getParkingMapCostDisplay(ellisLike, "private-lot").text).toBe(
+        "$6 evening ($4 hourly)",
+      );
+      expect(
+        getParkingMapCostDisplay(
+          { events: [8, 9], evening: 51, daily: 10, hourly: 1 },
+          "public-lot",
+        ).text,
+      ).toBe("$8–$9 events ($1 hourly)");
+      expect(
+        getParkingMapCostDisplay({ daily: 12, hourly: 4 }, "ellis-lot").text,
+      ).toBe("$12 daily ($4 hourly)");
     });
 
     test("hydrates slider and label from pay in the URL", async ({ page }) => {
