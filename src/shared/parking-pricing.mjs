@@ -258,12 +258,23 @@ export function ceilingFromPricingTier(tierValue, tierKey, pricing) {
   return base;
 }
 
-/** @param {Record<string, unknown> | null | undefined} pricing */
+/**
+ * Evening/event dollar ceiling for the **pay** slider, or a sentinel.
+ * Public categories with no pricing tiers display as **Free** and count as **$0**
+ * (so they pass any finite pay cap, including free-only). Private categories with
+ * no pricing display as **Not listed** and stay {@link PARKING_EVENING_PRICE_ABSENT}.
+ *
+ * @param {Record<string, unknown> | null | undefined} pricing
+ * @param {string} [categoryKey]
+ */
 export function parkingSpotEveningPriceCeilingOrAbsent(pricing, categoryKey) {
-  if (!pricing || typeof pricing !== "object")
-    return PARKING_EVENING_PRICE_ABSENT;
-  if (!pricingObjectHasAnyKnownTierField(pricing))
-    return PARKING_EVENING_PRICE_ABSENT;
+  const privateOsm = isPrivateParkingCategory(categoryKey);
+  if (!pricing || typeof pricing !== "object") {
+    return privateOsm ? PARKING_EVENING_PRICE_ABSENT : 0;
+  }
+  if (!pricingObjectHasAnyKnownTierField(pricing)) {
+    return privateOsm ? PARKING_EVENING_PRICE_ABSENT : 0;
+  }
 
   const picked = pickEveningTierForCap(pricing, categoryKey);
   const hourlyOnly =

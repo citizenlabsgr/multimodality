@@ -1723,7 +1723,7 @@ test.describe("Parking map (#/visit)", () => {
       );
     });
 
-    test("unknown-price spots are hidden while pay is capped and shown at any price", async ({
+    test("unknown-price private spots are hidden while pay is capped and shown at any price", async ({
       page,
     }) => {
       await page.goto("/#/visit/van-andel-arena?pay=0&walk=0.5");
@@ -1733,7 +1733,7 @@ test.describe("Parking map (#/visit)", () => {
       const unknownCoords = { lat: 42.960141, lng: -85.669389 };
       await page.evaluate(
         ({ unknownCoords }) => {
-          const lots = window.appData?.parking?.lots;
+          const lots = window.appData?.parking?.osmLots;
           if (!Array.isArray(lots)) return;
           const exists = lots.some((x) => {
             const lat = x?.location?.latitude;
@@ -1771,7 +1771,7 @@ test.describe("Parking map (#/visit)", () => {
             if (!group?.eachLayer) return;
             group.eachLayer((m) => {
               if (
-                m.options?.parkingCategoryKey === "public-lot" &&
+                m.options?.parkingCategoryKey === "private-lot" &&
                 m.options?.parkingSpotPopupLayer &&
                 typeof m.getLatLng === "function"
               ) {
@@ -1805,7 +1805,7 @@ test.describe("Parking map (#/visit)", () => {
             if (!group?.eachLayer) return;
             group.eachLayer((m) => {
               if (
-                m.options?.parkingCategoryKey === "public-lot" &&
+                m.options?.parkingCategoryKey === "private-lot" &&
                 m.options?.parkingSpotPopupLayer &&
                 typeof m.getLatLng === "function"
               ) {
@@ -1839,7 +1839,7 @@ test.describe("Parking map (#/visit)", () => {
             if (!group?.eachLayer) return;
             group.eachLayer((m) => {
               if (
-                m.options?.parkingCategoryKey === "public-lot" &&
+                m.options?.parkingCategoryKey === "private-lot" &&
                 m.options?.parkingSpotPopupLayer &&
                 typeof m.getLatLng === "function"
               ) {
@@ -1856,6 +1856,52 @@ test.describe("Parking map (#/visit)", () => {
           return found;
         },
         { unknownCoords },
+        { timeout: 15000 },
+      );
+    });
+
+    test("public lots with no pricing (shown as Free) pass any pay cap including free-only", async ({
+      page,
+    }) => {
+      expect(
+        parkingSpotEveningPriceCeilingOrAbsent(undefined, "public-lot"),
+      ).toBe(0);
+      expect(parkingSpotEveningPriceCeilingOrAbsent({}, "public-lot")).toBe(0);
+      expect(
+        parkingSpotEveningPriceCeilingOrAbsent(undefined, "private-lot"),
+      ).toBe(null);
+
+      await page.goto("/#/visit/van-andel-arena?pay=0&walk=2");
+      await waitForParkingData(page);
+      await waitForParkingLeafletMap(page);
+
+      const westFultonCoords = { lat: 42.963694, lng: -85.687092 };
+      await page.waitForFunction(
+        ({ westFultonCoords }) => {
+          const g = globalThis.__parkingSpotsLayerForTest;
+          if (!g?.eachLayer) return false;
+          let found = false;
+          g.eachLayer((group) => {
+            if (!group?.eachLayer) return;
+            group.eachLayer((m) => {
+              if (
+                m.options?.parkingCategoryKey === "public-lot" &&
+                m.options?.parkingSpotPopupLayer &&
+                typeof m.getLatLng === "function"
+              ) {
+                const ll = m.getLatLng();
+                if (
+                  Math.abs(ll.lat - westFultonCoords.lat) < 1e-4 &&
+                  Math.abs(ll.lng - westFultonCoords.lng) < 1e-4
+                ) {
+                  found = true;
+                }
+              }
+            });
+          });
+          return found;
+        },
+        { westFultonCoords },
         { timeout: 15000 },
       );
     });
