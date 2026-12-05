@@ -1,6 +1,8 @@
 /* Lateral / bottom safe areas only — top is left to the OS (no edge-to-edge). */
 html {
-  background-color: rgb(248 250 252); /* slate-50 — status-bar / Liquid Glass sampling */
+  background-color: rgb(
+    248 250 252
+  ); /* slate-50 — status-bar / Liquid Glass sampling */
 }
 
 body {
