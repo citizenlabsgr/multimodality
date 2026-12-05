@@ -1,4 +1,4 @@
-PLAYWRIGHT_VERSION := 1.60.0
+PLAYWRIGHT_VERSION := 1.65.2
 
 .PHONY: install
 install:
