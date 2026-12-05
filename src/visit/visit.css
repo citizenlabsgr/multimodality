@@ -369,24 +369,30 @@ path.parking-dash-trip-segment-path {
 }
 
 /*
- * Phones: no document scroll on `#/visit` — chrome, route band, and footer stay put; map column shrinks.
- * Class is toggled in `visit.mjs` (`html` beats `body` utility specificity via descendant selector).
+ * `#/visit`: no document scroll on any width (phones + iPad) — map chrome, route band,
+ * and footer stay put; the map column shrinks. Class is toggled in `visit.mjs`.
+ * Without this, iPads (≥768px) scroll the page and Liquid Glass blurs the top chrome.
  */
-@media (max-width: 767.98px) {
-  html.parking-visit-viewport-lock {
-    height: 100dvh;
-    overflow: hidden;
-  }
+html.parking-visit-viewport-lock {
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+}
 
-  html.parking-visit-viewport-lock body {
-    height: 100%;
-    max-height: 100dvh;
-    min-height: 0;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
+html.parking-visit-viewport-lock body {
+  height: 100%;
+  max-height: 100%;
+  max-height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
 
-  main.parking-map-active {
-    flex: 1 1 0;
-  }
+html.parking-visit-viewport-lock main.parking-map-active {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+html.parking-visit-viewport-lock #footer {
+  flex-shrink: 0;
 }

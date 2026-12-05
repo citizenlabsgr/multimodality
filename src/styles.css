@@ -1,8 +1,13 @@
 /* Lateral / bottom safe areas only — top is left to the OS (no edge-to-edge). */
+html {
+  background-color: rgb(248 250 252); /* slate-50 — status-bar / Liquid Glass sampling */
+}
+
 body {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  background-color: rgb(248 250 252);
 }
 
 /* Softer text selection than browser default (often very dark) */
