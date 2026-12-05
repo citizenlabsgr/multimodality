@@ -2010,6 +2010,14 @@
     {
       "name": "Unknown",
       "location": {
+        "latitude": 42.977528,
+        "longitude": -85.671074
+      },
+      "availability": "Type: surface; OSM way/1584223382"
+    },
+    {
+      "name": "Unknown",
+      "location": {
         "latitude": 42.97765,
         "longitude": -85.684374
       },
