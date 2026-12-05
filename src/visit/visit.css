@@ -407,7 +407,8 @@ html.parking-visit-viewport-lock #footer {
  * Installed iOS/iPadOS: Liquid Glass still paints a short fade at the top of the
  * webview (iPad often keeps it even with a sticky opaque bar). A full-bleed fixed
  * strip gives WebKit a colour-extension sample; body padding keeps controls below
- * the fade.
+ * the fade. 16px (1rem) matches ChatGPT / OpenCode — not an Apple safe-area value;
+ * env(safe-area-inset-top) is 0 here without black-translucent.
  */
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
@@ -418,14 +419,14 @@ html.parking-visit-viewport-lock #footer {
       left: 0;
       right: 0;
       /* >4px so WebKit’s top-edge hit test lands on this strip */
-      height: 20px;
+      height: 16px;
       background-color: rgb(248 250 252);
       pointer-events: none;
       z-index: 3000;
     }
 
     html.parking-visit-viewport-lock body {
-      padding-top: 20px;
+      padding-top: 16px;
     }
   }
 }
